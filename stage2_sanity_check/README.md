@@ -9,3 +9,4 @@ really grouped in space or whether they just sit in the crowded core of the prot
 - a warning when a gene has too little data for the test to mean anything
 
 There are no results in here. I'll write them up once the analysis is finished and checked.
+Probably going to add a UI to Stage 1 before or after Stage 2, not sure yet.
