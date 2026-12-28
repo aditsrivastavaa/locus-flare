@@ -130,4 +130,4 @@ python -m pytest
 - Structures: [AlphaFold DB](https://alphafold.ebi.ac.uk/) (Jumper et al., 2021, doi:10.1038/s41586-021-03819-2; Varadi et al., 2022, doi:10.1093/nar/gkab1061)
 - Viewer: [3Dmol.js](https://3dmol.csb.pitt.edu/) (Rego & Koes, 2015, doi:10.1093/bioinformatics/btu829)
 
-MIT licence, see `LICENSE`. Adit Srivastava.
+MIT licence, see `LICENSE`.
