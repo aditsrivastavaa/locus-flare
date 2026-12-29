@@ -74,7 +74,8 @@ stop codons the API calls "missense".
    `summary.txt` lists how many records fell into each case.
 4. The AlphaFold model comes from the URL the API returns. Every variant's wild-type amino acid is checked against
    the model at that position. Mismatches are written to `dropped_variants.csv`, and the run stops if more than
-   5% mismatch.
+   5% mismatch. The model's sequence is also compared with the
+   reference sequence the variants are numbered on, and `summary.txt` says whether they are identical.
 5. Each residue is coloured pathogenic first, then benign-only, then uncertain, then unlabelled. Variants in
    low-confidence regions (pLDDT under 70) are counted separately because the position isn't reliable there.
 
@@ -120,7 +121,7 @@ What the map does and doesn't show
 python -m pytest
 ```
 
-29 tests, all offline with mocked API responses. They cover label handling, gene lookup, the cases above
+31 tests, all offline with mocked API responses. They cover label handling, gene lookup, the cases above
 (including a DNA letter that happens to match the residue at that position), the wild-type check, and the output files.
 
 ## Data and tools
@@ -130,4 +131,4 @@ python -m pytest
 - Structures: [AlphaFold DB](https://alphafold.ebi.ac.uk/) (Jumper et al., 2021, doi:10.1038/s41586-021-03819-2; Varadi et al., 2022, doi:10.1093/nar/gkab1061)
 - Viewer: [3Dmol.js](https://3dmol.csb.pitt.edu/) (Rego & Koes, 2015, doi:10.1093/bioinformatics/btu829)
 
-MIT licence, see `LICENSE`.
+MIT licence, see `LICENSE`. Adit Srivastava.

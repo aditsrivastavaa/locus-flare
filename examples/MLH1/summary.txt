@@ -1,7 +1,9 @@
 Locus Flare Stage 1 (mapping) v0.1.0  |  MLH1 (UniProt P40692)
-Run: 2026-12-27T16:55:05+00:00
+Run: 2026-12-29T11:07:05+00:00
 Structure: AlphaFold AF-P40692-F1 (version 6), 756 residues, 74% with pLDDT >= 70
-Labels: ClinVar-sourced clinical significance via EBI Proteins API
+Residues by pLDDT: >=90: 383, 70-89: 173, 50-69: 47, <50: 153
+Reference sequence check: model sequence identical to the sequence the variants are numbered on (756 residues)
+Labels: ClinVar-sourced clinical significance via EBI Proteins API (likely pathogenic counted as pathogenic, likely benign as benign)
 
 Missense records: 3310  ->  unique variants: 3264
   pathogenic:                  204 variants at 115 positions
@@ -13,7 +15,7 @@ Recovered from protein-level notation (record coordinates were nucleotide-based)
 Accepted with no notation to check against: 0 records
 Records excluded before mapping: 572 {'not_missense:-': 3, 'not_missense:delins': 2, 'not_missense:frameshift': 269, 'not_missense:inframe deletion': 32, 'not_missense:initiator codon variant': 7, 'not_missense:insertion': 6, 'not_missense:stop gained': 182, 'not_missense:stop lost': 5, 'not_single_residue_missense': 1, 'nucleotide_coordinates_only': 2, 'stop_codon_labelled_missense': 63}
 
-Variants in low-confidence regions (pLDDT < 70): 900 (of which pathogenic: 19); positions there are not reliable
+Variants in low-confidence regions (pLDDT < 70): 900 (28% of mapped variants; of which pathogenic: 19); positions there are not reliable
 Excluded: 0 (wild-type residue disagreed with structure), 0 (position outside the structure)
 
 Warnings:

@@ -187,3 +187,31 @@ def test_nucleotide_records_do_not_leak_into_the_map(monkeypatch, fake_web, tmp_
     assert set(v.variant) == {"R3H", "R3L"}
     assert bool(v.set_index("variant").recovered["R3L"]) and not bool(v.set_index("variant").recovered["R3H"])
     assert qc["nucleotide_coordinates_only"] == 1 and qc["not_missense:stop gained"] == 1 and qc["recovered_from_protein_notation"] == 1
+
+
+def test_reference_sequence_check(monkeypatch, tmp_path):
+    def run(seq):
+        def fake(url, **k):
+            if "rest.uniprot.org" in url:
+                return {"results": [{"primaryAccession": "P00001", "genes": [{"geneName": {"value": "TOY"}}]}]}
+            if "proteins/api/variation" in url:
+                return {"sequence": seq, "features": FEATURES}
+            if "alphafold.ebi.ac.uk/api/prediction" in url:
+                return [{"entryId": "E", "latestVersion": 1, "pdbUrl": "https://example.org/toy.pdb"}]
+            return toy_pdb()
+        monkeypatch.setattr(lf, "cached_get", fake)
+        return lf.analyze("TOY", str(tmp_path / str(seq)), min_match=0.5)
+
+    same = run(SEQ)
+    assert "identical" in same["seq_check"] and not any("differs" in w for w in same["warnings"])
+    diff = run("MARGLKDQ")
+    assert "DIFFERS" in diff["seq_check"] and any("differs" in w for w in diff["warnings"])
+    assert run(None)["seq_check"].startswith("not checked")
+
+
+def test_confidence_bands_and_share_of_variants(fake_web, tmp_path):
+    s = lf.analyze("TOY", str(tmp_path / "o"), min_match=0.5)
+    assert s["bands"] == dict(very_high=4, confident=3, low=1, very_low=0)     # PLDDT = 95 95 90 90 60 85 85 85
+    assert abs(s["pct_lowconf"] - 1 / 5) < 1e-9                                 # 1 of 5 mapped variants is at residue 5
+    text = (tmp_path / "o" / "summary.txt").read_text()
+    assert "Residues by pLDDT: >=90: 4, 70-89: 3, 50-69: 1, <50: 0" in text and "20% of mapped variants" in text

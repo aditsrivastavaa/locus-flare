@@ -79,7 +79,7 @@ def classify(sigs):
         return "pathogenic"
     if ben and not path and "conflict" not in txt:
         return "benign"
-    return "other"          
+    return "other"          # uncertain, conflicting, risk factor, contradictory
 
 
 def classify_clinvar(sigs):
@@ -135,7 +135,7 @@ def cdna_positions_agree(f, protein_pos):
 def resolve_variant(f):
     # the api sometimes stores cDNA positions and DNA bases (1306 G>A) in begin/wildType/
     # alternativeSequence and only gives the real change (p.A436T) in `locations`. A, C, G and T
-    # are also amino acid letters, so these pass a plain "is it an amino acid?" check.
+    # are also amino acid letters, so these pass a plain "is it an amino acid" check.
     # frameshifts are stored the same way (p.Ile8Argfs). so the p. notation decides.
     ct = (f.get("consequenceType") or "").lower()
     if ct and not ct.startswith("missense"):
@@ -186,6 +186,13 @@ def fetch_variants(acc, labels="clinvar"):
                                                      recovered=("recovered", "max")).reset_index()
     uniq["variant"] = uniq.wt + uniq.position.astype(str) + uniq.alt
     return uniq, len(df), dict(qc)
+
+
+def reference_sequence(acc):
+    # the variation response carries the UniProt sequence its positions are numbered on (cached, no extra download)
+    raw = cached_get(f"https://www.ebi.ac.uk/proteins/api/variation/{acc}", headers={"Accept": "application/json"})
+    seq = raw.get("sequence")
+    return seq if isinstance(seq, str) and seq else None
 
 
 def fetch_structure(acc, outdir):
@@ -309,6 +316,9 @@ def write_summary(path, s):
          f"Run: {s['run_time']}",
          f"Structure: AlphaFold {s['alphafold']['entry']} (version {s['alphafold']['version']}), "
          f"{s['n_residues']} residues, {s['pct_confident']:.0%} with pLDDT >= {s['plddt_min']}",
+         f"Residues by pLDDT: >=90: {s['bands']['very_high']}, 70-89: {s['bands']['confident']}, "
+         f"50-69: {s['bands']['low']}, <50: {s['bands']['very_low']}",
+         f"Reference sequence check: {s['seq_check']}",
          f"Labels: {s['label_source']}", "",
          f"Missense records: {s['n_records']}  ->  unique variants: {s['n_unique']}",
          f"  pathogenic:                  {s['n_pathogenic']} variants at {s['pos_pathogenic']} positions",
@@ -320,7 +330,8 @@ def write_summary(path, s):
          f"Accepted with no notation to check against: {s['qc'].get('as_reported_no_notation', 0)} records",
          f"Records excluded before mapping: {s['n_excluded_records']} " + str(excluded), "",
          f"Variants in low-confidence regions (pLDDT < {s['plddt_min']}): {s['n_lowconf']} "
-         f"(of which pathogenic: {s['n_lowconf_pathogenic']}); positions there are not reliable",
+         f"({s['pct_lowconf']:.0%} of mapped variants; of which pathogenic: {s['n_lowconf_pathogenic']}); "
+         "positions there are not reliable",
          f"Excluded: {s['n_mismatch']} (wild-type residue disagreed with structure), "
          f"{s['n_outside']} (position outside the structure)", ""]
     if s["warnings"]:
@@ -359,10 +370,24 @@ def analyze(gene, outdir, labels="clinvar", plddt_min=70, min_match=0.95):
     if int(low.sum()) > 0.25 * len(ok):
         warnings.append("More than 25% of variants lie in low-confidence regions of the model.")
 
+    ref_seq, model_seq = reference_sequence(acc), "".join(st.aa)
+    if ref_seq is None:
+        seq_check = "not checked (the API returned no sequence)"
+    elif ref_seq == model_seq:
+        seq_check = f"model sequence identical to the sequence the variants are numbered on ({len(ref_seq)} residues)"
+    else:
+        seq_check = "model sequence DIFFERS from the sequence the variants are numbered on"
+        warnings.append("AlphaFold model sequence differs from the reference sequence used for variant positions; "
+                        "check isoform/version before trusting positions.")
+    p = st.plddt
+    bands = dict(very_high=int((p >= 90).sum()), confident=int(((p >= 70) & (p < 90)).sum()),
+                 low=int(((p >= 50) & (p < 70)).sum()), very_low=int((p < 50).sum()))
+
     now = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
     s = dict(gene=gene, uniprot=acc, alphafold=meta, run_time=now,
              n_residues=len(st), plddt_min=plddt_min, pct_confident=float((st.plddt >= plddt_min).mean()),
-             label_source=("ClinVar-sourced clinical significance via EBI Proteins API" if labels == "clinvar"
+             label_source=("ClinVar-sourced clinical significance via EBI Proteins API "
+                           "(likely pathogenic counted as pathogenic, likely benign as benign)" if labels == "clinvar"
                            else "all sources aggregated by the EBI Proteins API (ClinVar, Ensembl, UniProt, TCGA)"),
              n_records=n_records, n_unique=len(v),
              n_pathogenic=int((ok.label == "pathogenic").sum()), n_benign=int((ok.label == "benign").sum()),
@@ -370,6 +395,7 @@ def analyze(gene, outdir, labels="clinvar", plddt_min=70, min_match=0.95):
              pos_pathogenic=int((pos_df.position_class == "pathogenic").sum()),
              pos_benign_only=int((pos_df.position_class == "benign_only").sum()),
              pos_mixed=int(pos_df.pathogenic_and_benign.sum()),
+             seq_check=seq_check, bands=bands, pct_lowconf=float(low.mean()),
              n_lowconf=int(low.sum()), n_lowconf_pathogenic=int((low & (ok.label == "pathogenic")).sum()),
              n_mismatch=len(mism), n_outside=len(outside), qc=qc,
              n_recovered=int(v.recovered.sum()),
